@@ -8,12 +8,23 @@ Program that assists in generating professional graphs.
 
 To install the package from [PyPI](https://pypi.org/project/graph_generator_assistant/), follow the instructions below:
 
+### With pip
 
 ```bash
 pip install --upgrade graph-generator-assistant
 ```
 
 Execute `which graph-generator-assistant` to see where it was installed, probably in `/home/USERNAME/.local/bin/graph-generator-assistant`.
+
+### With pipx (recommended for desktop applications)
+
+```bash
+py -m pip install --user pipx
+py -m pipx ensurepath
+pipx install graph_generator_assistant
+```
+
+If you need to upgrade later: `pipx upgrade graph_generator_assistant`
 
 ### Using
 
