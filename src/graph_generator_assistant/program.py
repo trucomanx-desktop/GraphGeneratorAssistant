@@ -39,32 +39,90 @@ config_file_path = os.path.expanduser(CONFIG_FILE)
 
 
 class PythonSyntaxHighlighter(QSyntaxHighlighter):
-    """Basic syntax highlighting for the read-only Python preview."""
+    """Basic Python syntax highlighting for the read-only code preview."""
 
     def __init__(self, document):
         super().__init__(document)
         self.rules = []
 
-        def add_rule(pattern, color, bold=False, italic=False):
+        def add_rule(pattern, color, bold=False):
             fmt = QTextCharFormat()
             fmt.setForeground(QColor(color))
             if bold:
                 fmt.setFontWeight(QFont.Bold)
-            if italic:
-                fmt.setFontItalic(True)
             self.rules.append((re.compile(pattern), fmt))
 
-        add_rule(r"\b(?:def|class|return|if|elif|else|for|while|try|except|finally|with|as|import|from|in|is|not|and|or|lambda|yield|raise|pass|break|continue|async|await|global|nonlocal|assert|del)\b", "#C586C0", bold=True)
-        add_rule(r"\b(?:True|False|None)\b", "#569CD6", bold=True)
+        self.string_format = QTextCharFormat()
+        self.string_format.setForeground(QColor("#CE9178"))
+        self.comment_format = QTextCharFormat()
+        self.comment_format.setForeground(QColor("#6A9955"))
+        self.comment_format.setFontItalic(True)
+
+        add_rule(r"\b(?:def|class|return|if|elif|else|for|while|try|except|finally|with|as|import|from|in|is|not|and|or|lambda|yield|raise|pass|break|continue|async|await|global|nonlocal|assert|del)\b", "#C586C0", True)
+        add_rule(r"\b(?:True|False|None)\b", "#569CD6", True)
         add_rule(r"\b(?:print|range|len|str|int|float|list|dict|tuple|set|sum|min|max|enumerate|zip|open|super|property|staticmethod|classmethod)\b", "#DCDCAA")
         add_rule(r"\b\d+(?:\.\d+)?\b", "#B5CEA8")
-        add_rule(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", "#CE9178")
-        add_rule(r"#[^\n]*", "#6A9955", italic=True)
 
     def highlightBlock(self, text):
+        state = self.previousBlockState()
+        triple = "'" * 3 if state == 1 else ('"' * 3 if state == 2 else None)
+        strings, comment, i = [], None, 0
+
+        while i < len(text):
+            if triple:
+                end = text.find(triple, i)
+                if end < 0:
+                    strings.append((i, len(text)))
+                    break
+                end += 3
+                strings.append((i, end))
+                i, triple, state = end, None, 0
+                continue
+
+            char = text[i]
+            if char == "#":
+                comment = (i, len(text))
+                break
+
+            if char in ("'", '\"'):
+                delimiter = char * 3 if text.startswith(char * 3, i) else char
+                begin = i
+                i += len(delimiter)
+                if len(delimiter) == 3:
+                    triple = delimiter
+                    state = 1 if char == "'" else 2
+                    end = text.find(delimiter, i)
+                    if end < 0:
+                        strings.append((begin, len(text)))
+                        break
+                    i = end + 3
+                    strings.append((begin, i))
+                    triple, state = None, 0
+                    continue
+
+                while i < len(text):
+                    if text[i] == "\\":
+                        i += 2
+                    elif text[i] == char:
+                        i += 1
+                        break
+                    else:
+                        i += 1
+                strings.append((begin, min(i, len(text))))
+                continue
+            i += 1
+
+        self.setCurrentBlockState(state)
+        for begin, finish in strings:
+            self.setFormat(begin, finish - begin, self.string_format)
+        if comment:
+            self.setFormat(comment[0], comment[1] - comment[0], self.comment_format)
+
+        excluded = strings + ([comment] if comment else [])
         for expression, fmt in self.rules:
             for match in expression.finditer(text):
-                self.setFormat(match.start(), match.end() - match.start(), fmt)
+                if not any(match.start() < finish and match.end() > begin for begin, finish in excluded):
+                    self.setFormat(match.start(), match.end() - match.start(), fmt)
 
 
 class WorkerThread(QThread):
