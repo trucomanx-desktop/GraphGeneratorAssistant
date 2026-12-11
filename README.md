@@ -19,8 +19,12 @@ Execute `which graph-generator-assistant` to see where it was installed, probabl
 ### With pipx (recommended for desktop applications)
 
 ```bash
-py -m pip install --user pipx
-py -m pipx ensurepath
+# dependence on pynput that attempts to compile evdev
+sudo apt update
+sudo apt install build-essential python3-tk python3-dev linux-headers-generic
+
+pipx ensurepath
+
 pipx install graph_generator_assistant
 ```
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "graph_generator_assistant"
-version = "0.1.8"
+version = "0.1.9"
 description = "Program that assists in generating professional graphs."
 readme = "README.md"
 authors = [{name = "Fernando Pujaico Rivera", email = "fernando.pujaico.rivera@gmail.com"}]
@@ -16,19 +16,22 @@ classifiers = [
 ]
 license = "GPL-3.0-only WITH Classpath-Exception-2.0 OR BSD-3-Clause"
 license-files = ["LICENSE"]
-keywords = ["writing", "translate"]
+keywords = ["data-visualization", "chart-generator", "graph-generator", "matplotlib", "plotting", "data-analysis", "AI", "AI-aided", "AI-assisted"]
 dependencies = [
     "PyQt5",
     "deep-consultation",
     "matplotlib",
     "networkx",
     "numpy",
+    "pandas",
     "scikit-learn",
-    "pillow",
+    "Pillow",
+    "requests",
     "pyautogui",
     "pynput",
     "scipy",
-    "squarify"
+    "squarify",
+    "seaborn"
 ]
 
 [project.urls]

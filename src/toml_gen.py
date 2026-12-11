@@ -13,6 +13,7 @@ from graph_generator_assistant.about import (
     __program_name__,
     __author__,
     __email__,
+    __keywords__,
     __description__,
     __url_source__,
     __url_funding__,
@@ -43,19 +44,22 @@ classifiers = [
 ]
 license = "GPL-3.0-only WITH Classpath-Exception-2.0 OR BSD-3-Clause"
 license-files = ["LICENSE"]
-keywords = ["writing", "translate"]
+keywords = [{", ".join('"' + keyword + '"' for keyword in __keywords__)}]
 dependencies = [
     "PyQt5",
     "deep-consultation",
     "matplotlib",
     "networkx",
     "numpy",
+    "pandas",
     "scikit-learn",
-    "pillow",
+    "Pillow",
+    "requests",
     "pyautogui",
     "pynput",
     "scipy",
-    "squarify"
+    "squarify",
+    "seaborn"
 ]
 
 [project.urls]

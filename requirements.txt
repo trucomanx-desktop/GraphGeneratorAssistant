@@ -3,9 +3,12 @@ deep-consultation
 matplotlib
 networkx
 numpy
+pandas
 scikit-learn
-pillow
+Pillow
+requests
 pyautogui
 pynput
 scipy
 squarify
+seaborn
