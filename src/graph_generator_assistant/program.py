@@ -3,6 +3,7 @@
 import signal
 import sys
 import os
+import re
 import json
 import shutil
 import subprocess
@@ -13,7 +14,8 @@ from PyQt5.QtWidgets import (
     QSplitter, QTextBrowser, QFileDialog
 )
 from PyQt5.QtCore import Qt, QTimer, QUrl, QThread
-from PyQt5.QtGui import QPixmap, QIcon, QDesktopServices, QTextOption, QFont
+from PyQt5.QtGui import (QPixmap, QIcon, QDesktopServices, QTextOption, QFont,
+                        QSyntaxHighlighter, QTextCharFormat, QColor)
 
 from graph_generator_assistant.color_picker import ColorPicker
 from graph_generator_assistant.modules.resources   import resource_path
@@ -34,6 +36,35 @@ CONFIG_FILE = os.path.join( os.path.expanduser("~"),
 
 config_data = SYSTEM_DATA
 config_file_path = os.path.expanduser(CONFIG_FILE)
+
+
+class PythonSyntaxHighlighter(QSyntaxHighlighter):
+    """Basic syntax highlighting for the read-only Python preview."""
+
+    def __init__(self, document):
+        super().__init__(document)
+        self.rules = []
+
+        def add_rule(pattern, color, bold=False, italic=False):
+            fmt = QTextCharFormat()
+            fmt.setForeground(QColor(color))
+            if bold:
+                fmt.setFontWeight(QFont.Bold)
+            if italic:
+                fmt.setFontItalic(True)
+            self.rules.append((re.compile(pattern), fmt))
+
+        add_rule(r"\b(?:def|class|return|if|elif|else|for|while|try|except|finally|with|as|import|from|in|is|not|and|or|lambda|yield|raise|pass|break|continue|async|await|global|nonlocal|assert|del)\b", "#C586C0", bold=True)
+        add_rule(r"\b(?:True|False|None)\b", "#569CD6", bold=True)
+        add_rule(r"\b(?:print|range|len|str|int|float|list|dict|tuple|set|sum|min|max|enumerate|zip|open|super|property|staticmethod|classmethod)\b", "#DCDCAA")
+        add_rule(r"\b\d+(?:\.\d+)?\b", "#B5CEA8")
+        add_rule(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", "#CE9178")
+        add_rule(r"#[^\n]*", "#6A9955", italic=True)
+
+    def highlightBlock(self, text):
+        for expression, fmt in self.rules:
+            for match in expression.finditer(text):
+                self.setFormat(match.start(), match.end() - match.start(), fmt)
 
 
 class WorkerThread(QThread):
@@ -252,12 +283,11 @@ class MainWindow(QMainWindow):
     def set_image_in_detais_tab(self, img_path):      
         if os.path.exists(img_path):
             pixmap = QPixmap(img_path)
-            L = self.details_splitter.sizes()
-            
-            height = L[0]-8
-            width = self.details_splitter.width()-8
-
-            self.large_image.setPixmap(pixmap.scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            width = max(1, self.image_scroll_area.viewport().width() - 8)
+            height = max(1, self.image_scroll_area.viewport().height() - 8)
+            self.large_image.setPixmap(
+                pixmap.scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            )
 
     #############################
     def add_images_to_grid(self, images):
@@ -292,6 +322,16 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         self.status_bar.showMessage(f"Load {len(images)} image widgets", msecs=5000) 
     
+    def update_code_preview(self):
+        """Show the Python source associated with the currently selected image."""
+        path = WORKING.get("mod_path", "")
+        try:
+            with open(path, "r", encoding="utf-8") as source_file:
+                code = source_file.read()
+        except (OSError, TypeError):
+            code = ""
+        self.code_view.setPlainText(code)
+
     #############################
     def image_grid_clicked(self,img_path):
         global WORKING
@@ -307,7 +347,8 @@ class MainWindow(QMainWindow):
                 self.markdown_widget.setMarkdown(WORKING["data"]["description"])
 
         
-        self.set_image_in_detais_tab( WORKING["img_path"])
+        self.set_image_in_detais_tab(WORKING["img_path"])
+        self.update_code_preview()
         self.tabs.setCurrentIndex(1)
         
             
@@ -401,7 +442,8 @@ class MainWindow(QMainWindow):
         
         WORKING["mod_path"] = res[0]
         WORKING["img_path"] = res[1]
-        self.set_image_in_detais_tab( res[1])
+        self.set_image_in_detais_tab(res[1])
+        self.update_code_preview()
         
         self.consult_btn.setEnabled(True)
         self.rodando = False
@@ -443,14 +485,28 @@ class MainWindow(QMainWindow):
         ##############################################
         # 2. Área de visualização da imagem (com scroll)
         ##############################################
-        scroll_area = QScrollArea()
+        self.image_scroll_area = QScrollArea()
+        scroll_area = self.image_scroll_area
         self.large_image = QLabel("Large Image Here")
         self.large_image.setAlignment(Qt.AlignCenter)
-        
-        # Configuração do scroll area
         scroll_area.setWidget(self.large_image)
         scroll_area.setWidgetResizable(True)
-        #scroll_area.setMinimumHeight(200)  # Altura mínima garantida
+
+        self.code_view = QPlainTextEdit()
+        self.code_view.setReadOnly(True)
+        self.code_view.setUndoRedoEnabled(False)
+        self.code_view.setLineWrapMode(QPlainTextEdit.NoWrap)
+        code_font = QFont("Monospace")
+        code_font.setStyleHint(QFont.TypeWriter)
+        self.code_view.setFont(code_font)
+        self.code_view.setStyleSheet("QPlainTextEdit { background: #1e1e1e; color: #d4d4d4; }")
+        self.code_highlighter = PythonSyntaxHighlighter(self.code_view.document())
+
+        image_code_splitter = QSplitter(Qt.Horizontal)
+        image_code_splitter.addWidget(scroll_area)
+        image_code_splitter.addWidget(self.code_view)
+        image_code_splitter.setSizes([500, 500])
+        image_code_splitter.splitterMoved.connect(self.start_timer)
         
         ##############################################
         # 3. Seção de consulta (container_layout_widget)
@@ -485,7 +541,7 @@ class MainWindow(QMainWindow):
         # 5. Configuração do Splitter (details_splitter)
         ##############################################
         self.details_splitter = QSplitter(Qt.Vertical)
-        self.details_splitter.addWidget(scroll_area)
+        self.details_splitter.addWidget(image_code_splitter)
         self.details_splitter.addWidget(container_layout_widget)
         self.details_splitter.addWidget(self.markdown_widget)
         self.details_splitter.setSizes([400, 150, 150])
